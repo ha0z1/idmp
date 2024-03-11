@@ -1,0 +1,22 @@
+{
+  "name": "idmp-browser-storage",
+  "version": "1.0.0",
+  "private": true,
+  "description": "",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "_dev": "vite",
+    "build": "tsc && pnpm vite-node scripts/build.ts",
+    "dev": "pnpm vite-node scripts/build.ts"
+  },
+  "dependencies": {
+    "idmp": "workspace:*"
+  }
+}
