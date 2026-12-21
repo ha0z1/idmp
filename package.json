@@ -24,7 +24,7 @@
     "type": "git",
     "url": "git+https://github.com/ha0z1/idmp.git"
   },
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "author": "haozi",
   "sideEffects": false,
   "exports": {
