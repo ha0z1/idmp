@@ -37,6 +37,7 @@ const stripPackageJson = (srcPath: string, destPath: string) => {
   const root = process.cwd()
   const distRoot = path.join(root, 'dist')
   fs.ensureDirSync(distRoot)
+  fs.copyFileSync(path.join(root, 'LICENSE'), path.join(distRoot, 'LICENSE'))
 
   // Root package.json → dist/package.json (publish from dist/)
   stripPackageJson(

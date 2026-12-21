@@ -17,7 +17,7 @@ const buildFile = async (buildOptions: DeepPartial<InlineConfig>) => {
         plugins: [
           react(),
           dts(),
-          banner(`/*! idmp v${version} | (c) github/haozi | MIT */`),
+          banner(`/*! idmp v${version} | (c) github/haozi | MITNC-1.0 | See LICENSE */`),
         ],
         build: {
           sourcemap: false,

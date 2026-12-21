@@ -15,7 +15,7 @@ const buildFile = async (buildOptions: DeepPartial<InlineConfig>) => {
     mergeConfig(
       {
         plugins: [
-          banner(`/*! idmp v${version} | (c) github/haozi | MIT */`),
+          banner(`/*! idmp v${version} | (c) github/haozi | MITNC-1.0 | See LICENSE */`),
           react(),
           dts(),
         ],
