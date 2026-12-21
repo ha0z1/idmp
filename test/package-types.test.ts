@@ -1,0 +1,115 @@
+// @vitest-environment node
+import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+const root = process.cwd()
+const compiler = resolve(root, 'node_modules/typescript/bin/tsc')
+let consumer: string
+
+const calls = `
+const result: Promise<{ ok: number }> = idmp('key', async () => ({ ok: 1 }));
+idmp.flush('key');
+idmp.flushAll();
+fsWrap(idmp, 'test');
+redisWrap(idmp, 'test', { url: 'redis://localhost:6379' });
+const cached = storageWrap(idmp);
+const cachedResult: Promise<{ ok: number }> = cached('key', async () => ({ ok: 1 }));
+cached.flushAll();
+// @ts-expect-error The callback must return a Promise.
+idmp('bad', () => 1);
+`
+
+beforeAll(() => {
+  consumer = mkdtempSync(join(tmpdir(), 'idmp-package-types-'))
+  // Exercise the actual tarball, without Vite aliases or workspace symlinks.
+  const packed = JSON.parse(
+    execFileSync(
+      'npm',
+      ['pack', '--ignore-scripts', '--json', '--pack-destination', consumer],
+      { cwd: root, encoding: 'utf8' },
+    ),
+  )
+  const packageDir = join(consumer, 'node_modules/idmp')
+  mkdirSync(packageDir, { recursive: true })
+  execFileSync('tar', [
+    '-xzf',
+    join(consumer, packed[0].filename),
+    '-C',
+    packageDir,
+    '--strip-components=1',
+  ])
+  writeFileSync(join(consumer, 'package.json'), '{"private":true}')
+  writeFileSync(
+    join(consumer, 'consumer.mts'),
+    `import idmp from 'idmp';
+import fsWrap from 'idmp/node-fs';
+import redisWrap from 'idmp/redis';
+import storageWrap from 'idmp/browser-storage';
+${calls}`,
+  )
+  writeFileSync(
+    join(consumer, 'consumer.cts'),
+    `import core = require('idmp');
+import fs = require('idmp/node-fs');
+import redis = require('idmp/redis');
+import storage = require('idmp/browser-storage');
+const idmp = core.default;
+const fsWrap = fs.default;
+const redisWrap = redis.default;
+const storageWrap = storage.default;
+${calls}`,
+  )
+}, 30_000)
+
+afterAll(() => {
+  if (consumer) rmSync(consumer, { recursive: true, force: true })
+})
+
+describe('published package types', () => {
+  it.each([
+    ['nodenext', 'mts'],
+    ['node16', 'mts'],
+    ['bundler', 'mts'],
+    ['nodenext', 'cts'],
+    ['node16', 'cts'],
+  ])('supports %s consumers in .%s files', (mode, extension) => {
+    const config = join(consumer, `tsconfig.${mode}.${extension}.json`)
+    writeFileSync(
+      config,
+      JSON.stringify({
+        compilerOptions: {
+          module: mode === 'bundler' ? 'esnext' : mode,
+          moduleResolution: mode,
+          target: 'es2022',
+          strict: true,
+          noEmit: true,
+          skipLibCheck: false,
+          types: [],
+        },
+        files: [`consumer.${extension}`],
+      }),
+    )
+    const result = spawnSync(process.execPath, [compiler, '-p', config], {
+      cwd: consumer,
+      encoding: 'utf8',
+    })
+    expect(result.status, result.stdout + result.stderr).toBe(0)
+  })
+
+  it.each(['module', 'commonjs'])('retains the %s runtime export', (mode) => {
+    const source = `${mode === 'module' ? "import idmp from 'idmp'" : "const { default: idmp } = require('idmp')"};
+idmp('key', async () => ({ ok: 1 })).then(result => {
+  console.log(JSON.stringify(result));
+  idmp.flushAll();
+});`
+    expect(
+      execFileSync(process.execPath, [`--input-type=${mode}`, '-e', source], {
+        cwd: consumer,
+        encoding: 'utf8',
+      }).trim(),
+    ).toBe('{"ok":1}')
+  })
+})

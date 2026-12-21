@@ -29,24 +29,44 @@
   "sideEffects": false,
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.node.cjs"
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.node.cjs"
+      }
     },
     "./node-fs": {
-      "types": "./plugins/node-fs/dist/index.d.ts",
-      "import": "./plugins/node-fs/dist/index.js",
-      "require": "./plugins/node-fs/dist/index.node.cjs"
+      "import": {
+        "types": "./plugins/node-fs/dist/index.d.mts",
+        "default": "./plugins/node-fs/dist/index.js"
+      },
+      "require": {
+        "types": "./plugins/node-fs/dist/index.d.ts",
+        "default": "./plugins/node-fs/dist/index.node.cjs"
+      }
     },
     "./redis": {
-      "types": "./plugins/redis/dist/index.d.ts",
-      "import": "./plugins/redis/dist/index.js",
-      "require": "./plugins/redis/dist/index.node.cjs"
+      "import": {
+        "types": "./plugins/redis/dist/index.d.mts",
+        "default": "./plugins/redis/dist/index.js"
+      },
+      "require": {
+        "types": "./plugins/redis/dist/index.d.ts",
+        "default": "./plugins/redis/dist/index.node.cjs"
+      }
     },
     "./browser-storage": {
-      "types": "./plugins/browser-storage/dist/index.d.ts",
-      "import": "./plugins/browser-storage/dist/index.js",
-      "require": "./plugins/browser-storage/dist/index.node.cjs"
+      "import": {
+        "types": "./plugins/browser-storage/dist/index.d.mts",
+        "default": "./plugins/browser-storage/dist/index.js"
+      },
+      "require": {
+        "types": "./plugins/browser-storage/dist/index.d.ts",
+        "default": "./plugins/browser-storage/dist/index.node.cjs"
+      }
     }
   },
   "main": "./dist/index.node.cjs",
@@ -61,7 +81,7 @@
     "ncu": "npm-check-updates -u --deep",
     "prepublishOnly": "pnpm run build && vite-node scripts/clean.ts",
     "publish:alpha": "pnpm publish --no-git-checks --registry https://registry.npmjs.org --tag alpha",
-    "test": "vitest run",
+    "test": "pnpm run build && vitest run",
     "www": "NODE_ENV=development pnpm vite build -c vite.demo.config.mts",
     "www-dev": "pnpm run build && pnpm vite build -c vite.demo.config.mts -w"
   },
