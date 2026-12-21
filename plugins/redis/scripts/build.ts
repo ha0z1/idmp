@@ -2,7 +2,7 @@ import { build, mergeConfig, type InlineConfig } from 'vite'
 // import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react-swc'
 import banner from 'vite-plugin-banner'
-import dts from 'vite-plugin-dts'
+import dts from '../../../scripts/declarations'
 import { version } from '../../../package.json'
 
 type DeepPartial<T> = T extends object
@@ -17,7 +17,9 @@ const buildFile = async (buildOptions: DeepPartial<InlineConfig>) => {
         plugins: [
           react(),
           dts(),
-          banner(`/*! idmp v${version} | (c) github/haozi | MITNC-1.0 | See LICENSE */`),
+          banner(
+            `/*! idmp v${version} | (c) github/haozi | MITNC-1.0 | See LICENSE */`,
+          ),
         ],
         build: {
           sourcemap: false,
