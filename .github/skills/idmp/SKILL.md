@@ -52,7 +52,7 @@ export const fetchUserIdmp = (userId: string) =>
 ## Options To Reach For
 
 - `maxAge`: keep resolved data for a period of time (default 3000ms, max 7 days)
-- `maxRetry`: retry transient failures automatically (default 30)
+- `maxRetry`: retry transient failures automatically (default 3 retries, up to 4 total attempts)
 - `minRetryDelay`: minimum retry backoff in ms (default 50)
 - `maxRetryDelay`: maximum retry backoff in ms (default 5000)
 - `signal`: pass an `AbortSignal` to cancel all pending calls sharing this key
