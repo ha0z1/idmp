@@ -121,7 +121,10 @@ const fsIdmpWrap = (
       },
       {
         ...options,
-        maxAge: useMemoryCache ? finalOptions.maxAge : 200, // 默认不使用内存缓存，则设置一个较短的 maxAge，防止一些命令行程序无法退出，但能避免短时间重复请求消耗大量 IO
+        // Short-lived deduplication must never exceed the requested TTL.
+        maxAge: useMemoryCache
+          ? finalOptions.maxAge
+          : Math.min(200, finalOptions.maxAge),
       },
     )
   }
