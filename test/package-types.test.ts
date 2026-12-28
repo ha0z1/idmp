@@ -69,6 +69,19 @@ afterAll(() => {
 })
 
 describe('published package types', () => {
+  it.each(['module', 'commonjs'])('keeps %s CLI retries alive and releases timers after abort', (mode) => {
+    const load = mode === 'module' ? "import idmp from 'idmp';" : "const {default:idmp} = require('idmp');"
+    for (const action of [
+      "let attempts=0; idmp('retry',async()=>{if(++attempts<3)throw Error('retry');return 'ok'},{maxRetry:2,minRetryDelay:5}).then(console.log);",
+      "const c=new AbortController(); idmp('abort',async()=>{throw Error('retry')},{signal:c.signal,minRetryDelay:10000,maxRetryDelay:10000}).catch(e=>console.log(e.name)); setTimeout(()=>c.abort(),20);",
+    ]) {
+      const result = spawnSync(process.execPath, [`--input-type=${mode}`, '-e', load + action], { cwd: consumer, encoding: 'utf8', timeout: 2000 })
+      expect(result.error).toBeUndefined()
+      expect(result.status, result.stderr).toBe(0)
+      expect(result.stdout.trim()).toBe(action.startsWith('let') ? 'ok' : 'AbortError')
+    }
+  })
+
   it.each([
     ['nodenext', 'mts'],
     ['node16', 'mts'],

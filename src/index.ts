@@ -86,6 +86,7 @@ const enum K {
   timerId,
   _originalErrorStack,
   attachedSignals,
+  retryTimer,
 }
 
 // Constants
@@ -243,6 +244,7 @@ const _globalStore: Record<
     number | undefined, // [K.timerId]: number | undefined
     string, // [K._originalErrorStack]: string
     Map<AbortSignal, () => void> | undefined, // [K.attachedSignals]: abort listeners
+    number | undefined, // [K.retryTimer]: pending retry
   ]
 > = Object.create(null)
 
@@ -388,6 +390,7 @@ const idmp = <T>(
   }
 
   const doResolves = () => {
+    $clearTimeout(cache[K.retryTimer])
     detachSignals()
     const len = cache[K.pendingList].length
     for (let i = 0; i < len; ++i) {
@@ -424,6 +427,7 @@ const idmp = <T>(
    * call site, so it is safe to reject every entry here.
    */
   const doRejects = () => {
+    $clearTimeout(cache[K.retryTimer])
     detachSignals()
     const list = cache[K.pendingList]
     cache[K.pendingList] = []
@@ -606,6 +610,7 @@ const idmp = <T>(
                 globalKey,
                 retryCount: cache[K.retryCount],
               })
+              if ((cache[K.status] as Status) === Status.ABORTED) return
               reset()
               // Exponential Backoff Algorithm
               const delay = getMin(
@@ -618,11 +623,11 @@ const idmp = <T>(
               // pendingList and settled when the cache resolves/rejects.
               // Attach noop catch so a rejected dummy doesn't surface as an
               // unhandledRejection.
-              unrefTimer(
-                $timeout(() => {
-                  executePromise().catch(noop)
-                }, delay),
-              )
+              // Retrying is active work: keep Node alive until it settles.
+              cache[K.retryTimer] = $timeout(() => {
+                cache[K.retryTimer] = UNDEFINED
+                executePromise().catch(noop)
+              }, delay) as unknown as number
             }
           })
       } else if (cache[K.status] === Status.OPENING) {
