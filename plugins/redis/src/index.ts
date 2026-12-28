@@ -112,7 +112,7 @@ const redisIdmpWrap = (
 
     const cachePath = getCachePath(ns, key)
 
-    let redisLocalData!: T | null
+    let redisLocalData: T | undefined
     try {
       const rawData = await client.get(cachePath)
       if (!rawData) return udf
@@ -158,13 +158,13 @@ const redisIdmpWrap = (
     globalKey: string,
     promiseFunc: IdmpPromise<T>,
     options?: IdmpOptions,
-  ) => {
+  ): Promise<T> => {
     const idmpKey = idmpKeyOf(globalKey)
     const finalOptions = getOptions(options)
-    return _idmp(
+    return _idmp<T>(
       idmpKey,
       async () => {
-        const localData = await getData(namespace, globalKey)
+        const localData = await getData<T>(namespace, globalKey)
 
         if (localData !== udf) {
           return localData
