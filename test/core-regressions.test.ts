@@ -7,6 +7,82 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 afterEach(() => idmp.flushAll())
 
 describe('core regressions', () => {
+  it('ignores a late rejection after abort without retrying or disturbing new data', async () => {
+    const deferred = Promise.withResolvers<string>()
+    const controller = new AbortController()
+    let retries = 0
+    const result = idmp('late-rejection', () => deferred.promise, {
+      signal: controller.signal,
+      onBeforeRetry: () => {
+        retries++
+      },
+    })
+    const rejected = expect(result).rejects.toMatchObject({
+      name: 'AbortError',
+    })
+    controller.abort()
+    await rejected
+    await idmp('late-rejection', async () => 'new', { maxAge: Infinity })
+    deferred.reject(new Error('old rejection'))
+    await sleep(10)
+    expect(retries).toBe(0)
+    expect(await idmp('late-rejection', async () => 'unexpected')).toBe('new')
+  })
+
+  it('stops immediately when the retry hook aborts the request', async () => {
+    const controller = new AbortController()
+    let calls = 0
+    await expect(
+      idmp(
+        'hook-abort',
+        async () => {
+          calls++
+          throw new Error('retry')
+        },
+        {
+          signal: controller.signal,
+          minRetryDelay: 1,
+          onBeforeRetry: () => controller.abort(),
+        },
+      ),
+    ).rejects.toMatchObject({ name: 'AbortError' })
+    await sleep(10)
+    expect(calls).toBe(1)
+    expect(await idmp('hook-abort', async () => 'new')).toBe('new')
+  })
+
+  it('aborts shared callers during backoff even when an earlier retry is still queued', async () => {
+    const firstRetry = Promise.withResolvers<void>()
+    const secondRetry = Promise.withResolvers<void>()
+    const controller = new AbortController()
+    let calls = 0
+    const fail = async () => {
+      calls++
+      throw new Error('retry')
+    }
+    const options = {
+      signal: controller.signal,
+      minRetryDelay: 100,
+      maxRetryDelay: 100,
+      onBeforeRetry: (_: unknown, extra: { retryCount: number }) => {
+        if (extra.retryCount === 1) firstRetry.resolve()
+        else secondRetry.resolve()
+      },
+    }
+    const a = idmp('queued-retry', fail, options)
+    const aRejected = expect(a).rejects.toMatchObject({ name: 'AbortError' })
+    await firstRetry.promise
+    const b = idmp('queued-retry', fail, options)
+    const bRejected = expect(b).rejects.toMatchObject({ name: 'AbortError' })
+    await secondRetry.promise
+    controller.abort()
+    await Promise.all([aRejected, bRejected])
+    await idmp('queued-retry', async () => 'new', { maxAge: Infinity })
+    await sleep(150)
+    expect(calls).toBe(2)
+    expect(await idmp('queued-retry', async () => 'unexpected')).toBe('new')
+  }, 2000)
+
   it.each([
     [undefined, 4],
     [0, 1],
