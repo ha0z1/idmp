@@ -87,14 +87,7 @@ const fsIdmpWrap = (
 ) => {
   // Length-prefix the namespace so arbitrary namespace/key pairs cannot alias.
   const namespaceKeyPrefix = `${namespace.length}:${namespace}`
-  // Per-namespace dir so flushAll() does not wipe other wrappers' caches
-  // sharing the same os.tmpdir()/idmp root.
-  const namespaceDir = path.resolve(
-    cacheDir,
-    'v4/node',
-    prefix,
-    encode(namespace),
-  )
+  const namespaceFilePrefix = encode(namespaceKeyPrefix)
 
   const newIdmp = <T>(
     globalKey: string,
@@ -141,9 +134,14 @@ const fsIdmpWrap = (
   }
   newIdmp.flushAll = () => {
     _idmp.flushAll()
-    // Only remove THIS wrapper's namespace dir — not the entire shared root.
+    // Files are stored directly under the module cache directory.
     try {
-      fs.removeSync(namespaceDir)
+      const directory = getCachePath('')
+      for (const filename of fs.readdirSync(directory)) {
+        if (filename.startsWith(namespaceFilePrefix)) {
+          fs.removeSync(path.join(directory, filename))
+        }
+      }
     } catch {}
   }
   return newIdmp
