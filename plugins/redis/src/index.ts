@@ -70,7 +70,6 @@ const redisIdmpWrap = (
   // Use `on` (not `once`) so we don't silently swallow subsequent errors and
   // turn them into unhandled events.
   client.on('error', (err: any) => {
-    /* istanbul ignore next */
     console.error('[idmp/redis] Redis Client Error', err)
   })
 
@@ -175,7 +174,7 @@ const redisIdmpWrap = (
           // Don't await — but DO catch so a write failure doesn't surface as
           // an unhandledRejection (and crash Node 22+ by default).
           setData(namespace, globalKey, memoryData, finalOptions.maxAge).catch(
-            /* istanbul ignore next */ (err) => {
+            (err) => {
               console.error('[idmp/redis] setData failed', err)
             },
           )
