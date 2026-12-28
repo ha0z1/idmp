@@ -244,7 +244,7 @@ let _globalStore: Record<
     string, // [K._originalErrorStack]: string
     Set<AbortSignal> | undefined, // [K.attachedSignals]: Set<AbortSignal> | undefined
   ]
-> = {}
+> = Object.create(null)
 
 /**
  * Normalizes options, applying defaults as needed
@@ -292,7 +292,7 @@ const flushAll = () => {
   for (let key of Object.keys(_globalStore)) {
     flush(key)
   }
-  _globalStore = {}
+  _globalStore = Object.create(null)
 }
 
 /**
