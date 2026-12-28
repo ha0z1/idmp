@@ -12,12 +12,13 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 
 // 当前文件的完整路径（绝对路径）
-const __filename = fileURLToPath(import.meta.url)
+const moduleFilename =
+  typeof __filename === 'string' ? __filename : fileURLToPath(import.meta.url)
 const md5 = (data: string) => createHash('md5').update(data).digest('hex')
 
 const deSerialize = <T = any>(data: string) => parse_UNSAFE(data) as T
 
-const prefix = md5(__filename)
+const prefix = md5(moduleFilename)
 
 const udf = undefined
 const encode = encodeURIComponent
