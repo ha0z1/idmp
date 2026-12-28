@@ -183,6 +183,7 @@ const redisIdmpWrap = (
         return memoryData
       },
       {
+        ...options,
         maxAge: 0, // 宏任务仍会在内存中优化
       },
     )
