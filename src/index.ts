@@ -231,7 +231,7 @@ const getRange = (maxAge: number) => {
  * Global store for caching promises and their results
  * Contains tracking information for each promise identified by globalKey
  */
-let _globalStore: Record<
+const _globalStore: Record<
   string | symbol,
   [
     number, // [K.retryCount]: number
@@ -282,17 +282,16 @@ const flush = (globalKey: IdmpGlobalKey) => {
   const cache = _globalStore[globalKey]
   if (!cache) return
   cache[K.timerId] && $clearTimeout(cache[K.timerId])
-  ;(_globalStore[globalKey] as unknown) = UNDEFINED
+  delete _globalStore[globalKey]
 }
 
 /**
  * Clears all cached results
  */
 const flushAll = () => {
-  for (let key of Object.keys(_globalStore)) {
+  for (const key of Reflect.ownKeys(_globalStore)) {
     flush(key)
   }
-  _globalStore = Object.create(null)
 }
 
 /**
