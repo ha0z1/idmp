@@ -7,7 +7,7 @@
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/ha0z1/idmp/blob/main/LICENSE)
 [![Size](https://img.shields.io/bundlejs/size/idmp.svg)](https://cdn.jsdelivr.net/npm/idmp/+esm)
 
-一个优雅地解决幂等(idempotent) 函数的重复和并发调用的小库，纯函数，Gzip 后不到 1 KB
+一个优雅地解决幂等（idempotent） 函数的重复和并发调用的小库，纯函数，Gzip 后不到 1 KB
 
 [English](README.md) | 简体中文
 
@@ -127,14 +127,14 @@ type IdmpGlobalKey = string | number | symbol | false | null | undefined
 
 IdmpOptions:
 
-| Property        | Type          | Default      | Description                                                                                                                                                                              |
-| --------------- | ------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `maxRetry`      | `number`      | `30`         | 最大重试次数                                                                                                                                                                             |
-| `minRetryDelay` | `number`      | `50`(毫秒)   | 最小重试间隔，默认 50 毫秒 ,内部实现了类指数退避的算法，会动态改变重试时间，避免对服务器造成 DDoS                                                                                        |
-| `maxRetryDelay` | `number`      | `5000`(毫秒) | 最大重试间隔，默认 5000 毫秒，与 `minRetryDelay` 配合实现指数退避                                                                                                                        |
-| `maxAge`        | `number`      | `3000`(毫秒) | 最大缓存时间，默认 3000 毫秒，最大 7 天                                                                                                                                                  |
-| `signal`        | `AbortSignal` | -            | 用于中止所有共享该 key 的等待中的调用。中止后，所有 pending promise 会以 abort reason 拒绝                                                                                               |
-| `onBeforeRetry` | `function`    | -            | 在重试尝试之前执行的函数。该函数接收两个参数：err（任意类型）和 extra（一个对象，包含属性 globalKey（类型为 IdmpGlobalKey）和 retryCount（类型为 number））。返回值为 void（无返回值）。 |
+| Property        | Type          | Default        | Description                                                                                                                                                                              |
+| --------------- | ------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `maxRetry`      | `number`      | `3`            | 最大重试次数                                                                                                                                                                             |
+| `minRetryDelay` | `number`      | `50`（毫秒）   | 最小重试间隔，默认 50 毫秒 ，内部实现了类指数退避的算法，会动态改变重试时间，避免对服务器造成 DDoS                                                                                       |
+| `maxRetryDelay` | `number`      | `5000`（毫秒） | 最大重试间隔，默认 5000 毫秒，与 `minRetryDelay` 配合实现指数退避                                                                                                                        |
+| `maxAge`        | `number`      | `3000`（毫秒） | 最大缓存时间，默认 3000 毫秒，最大 7 天                                                                                                                                                  |
+| `signal`        | `AbortSignal` | -              | 用于中止所有共享该 key 的等待中的调用。中止后，所有 pending promise 会以 abort reason 拒绝                                                                                               |
+| `onBeforeRetry` | `function`    | -              | 在重试尝试之前执行的函数。该函数接收两个参数：err（任意类型）和 extra（一个对象，包含属性 globalKey（类型为 IdmpGlobalKey）和 retryCount（类型为 number））。返回值为 void（无返回值）。 |
 
 ## flush
 
@@ -184,8 +184,8 @@ localStorage.idmp_debug = false，以禁用调试信息显示。
 在 React 共用请求，可以使用 SWR 、 Provider 以及更为复杂的专业状态管理库来复用数据。但存在以下几种问题：
 
 1. SWR: 需要将所有的请求变更为 hooks，不能嵌套和条件分支，对于已有项目有改造成本，下文还会提到更复杂的场景。
-2. Provider 数据共享: 需要一个中心化的数据管理。数据中心无法感知哪些模块会消费哪些数据，需要长期维护这些数据，而不敢及时删除
-3. Redux 等状态管理库:应该专注的是状态的变化和时序，而非共享数据。`idmp` 让你更关注于局部状态
+2. Provider 数据共享： 需要一个中心化的数据管理。数据中心无法感知哪些模块会消费哪些数据，需要长期维护这些数据，而不敢及时删除
+3. Redux 等状态管理库：应该专注的是状态的变化和时序，而非共享数据。`idmp` 让你更关注于局部状态
 
 查看 [demo](https://idmp.js.org) 和[源码](https://github.com/ha0z1/idmp/tree/main/demo)
 
@@ -262,7 +262,7 @@ $$
 
 假设一个接口的请求失败率为 10%, 那么通过 3 次尝试后，请求仍失败的可能性将降到 0.1%
 
-使用 `idmp` 包装的接口，内部会自动在超时或失败后进行重试，这会大大降低异常情况的出现。在每次重试前，你可以通过 `onBeforeRetry` 勾子函数监听异常，便于做一些埋点统计(注意，它不会捕获最后一次错误)
+使用 `idmp` 包装的接口，内部会自动在超时或失败后进行重试，这会大大降低异常情况的出现。在每次重试前，你可以通过 `onBeforeRetry` 勾子函数监听异常，便于做一些埋点统计（注意，它不会捕获最后一次错误）
 
 ```typescript
 const getUserData = idmp(
@@ -274,7 +274,7 @@ const getUserData = idmp(
     onBeforeRetry: (rejectReason) => {
       log(rejectReason)
     },
-    maxRetry: 30, // default
+    maxRetry: 3, // default
   },
 )
 ```
@@ -285,7 +285,7 @@ idmp 内部实现了类似 [指数退避](https://en.m.wikipedia.org/wiki/Expone
 
 虽然 `idmp` 的第二个参数必须是一个 Promise 函数，但由于同步函数都可以方便地包装成 Promise 对象。故 `idmp` 除了可以缓存网络请求外，原则上可以缓存任何函数调用。
 
-这是一个没有经过任何优化的斐波那契数列的示例, 算到 45 项大约需要 10s:
+这是一个没有经过任何优化的斐波那契数列的示例， 算到 45 项大约需要 10s:
 
 ```typescript
 const fib = (n) => {
@@ -339,9 +339,9 @@ getInfoIdmp().then(() => {
 
 ## 不合适场景
 
-函数内部会进行重试操作、会缓存请求数据, 故不适合以下场景:
+函数内部会进行重试操作、会缓存请求数据， 故不适合以下场景：
 
-- 非幂等的请求：如 POST/PATCH。注: HTTP 协议只是语义规范，事实上也可以把 GET 实现成非幂等，POST 实现成幂等，在使用前需要自行判断是否真幂等
+- 非幂等的请求：如 POST/PATCH。注： HTTP 协议只是语义规范，事实上也可以把 GET 实现成非幂等，POST 实现成幂等，在使用前需要自行判断是否真幂等
 - 不能缓存的请求：如每次都要交换新的 token、获取随机种子
 - 短于 16ms 的时效性数据，如获取服务器精准时间
 

@@ -129,7 +129,7 @@ IdmpOptions:
 
 | Property        | Type          | Default    | Description                                                                                                                                                                                                           |
 | --------------- | ------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `maxRetry`      | `number`      | `30`       | Maximum number of retry attempts.                                                                                                                                                                                     |
+| `maxRetry`      | `number`      | `3`        | Maximum number of retry attempts.                                                                                                                                                                                     |
 | `minRetryDelay` | `number`      | `50`(ms)   | Minimum retry interval in milliseconds. The default value is 50 ms.                                                                                                                                                   |
 | `maxRetryDelay` | `number`      | `5000`(ms) | Maximum retry interval in milliseconds. Combined with `minRetryDelay`, implements exponential backoff.                                                                                                                |
 | `maxAge`        | `number`      | `3000`(ms) | Maximum age in milliseconds. The maximum value is 604800000 ms (7 days).                                                                                                                                              |
@@ -277,7 +277,7 @@ const getUserData = idmp(
     onBeforeRetry: (rejectReason) => {
       log(rejectReason)
     },
-    maxRetry: 30, // default
+    maxRetry: 3, // default
   },
 )
 ```

@@ -15,7 +15,8 @@ type IdmpPromise<T> = () => Promise<T>
 interface IdmpOptions {
   /**
    * Maximum number of retry attempts for failed promises
-   * @default 30
+   * Excludes the initial attempt: the default allows up to 4 total attempts.
+   * @default 3
    */
   maxRetry?: number
 
@@ -255,7 +256,7 @@ const _globalStore: Record<
  */
 const getOptions = (options?: IdmpOptions) => {
   const {
-    maxRetry = 30,
+    maxRetry = 3,
     maxAge: paramMaxAge = DEFAULT_MAX_AGE,
     minRetryDelay = 50,
     maxRetryDelay = 5000,
