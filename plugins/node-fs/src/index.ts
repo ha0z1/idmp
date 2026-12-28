@@ -85,6 +85,8 @@ const fsIdmpWrap = (
   namespace: string,
   extraOptions?: IExtraOptions,
 ) => {
+  // Length-prefix the namespace so arbitrary namespace/key pairs cannot alias.
+  const namespaceKeyPrefix = `${namespace.length}:${namespace}`
   // Per-namespace dir so flushAll() does not wipe other wrappers' caches
   // sharing the same os.tmpdir()/idmp root.
   const namespaceDir = path.resolve(
@@ -99,7 +101,7 @@ const fsIdmpWrap = (
     promiseFunc: IdmpPromise<T>,
     options?: IdmpOptions,
   ) => {
-    globalKey = `${namespace}_${globalKey}`
+    globalKey = `${namespaceKeyPrefix}${globalKey}`
     const finalOptions = getOptions(options)
     const { useMemoryCache } = extraOptions || {}
     return _idmp(
@@ -131,7 +133,7 @@ const fsIdmpWrap = (
     )
   }
   newIdmp.flush = (globalKey: string) => {
-    const ns = `${namespace}_${globalKey}`
+    const ns = `${namespaceKeyPrefix}${globalKey}`
     _idmp.flush(ns)
     try {
       fs.removeSync(getCachePath(ns))
