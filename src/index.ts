@@ -242,7 +242,7 @@ const _globalStore: Record<
     any, // [K.cachedPromiseFunc]: any
     number | undefined, // [K.timerId]: number | undefined
     string, // [K._originalErrorStack]: string
-    Set<AbortSignal> | undefined, // [K.attachedSignals]: Set<AbortSignal> | undefined
+    Map<AbortSignal, () => void> | undefined, // [K.attachedSignals]: abort listeners
   ]
 > = Object.create(null)
 
@@ -380,7 +380,15 @@ const idmp = <T>(
   /**
    * Resolves all pending promises with the cached result
    */
+  const detachSignals = () => {
+    cache[K.attachedSignals]?.forEach((listener, signal) => {
+      signal.removeEventListener('abort', listener)
+    })
+    cache[K.attachedSignals]?.clear()
+  }
+
   const doResolves = () => {
+    detachSignals()
     const len = cache[K.pendingList].length
     for (let i = 0; i < len; ++i) {
       cache[K.pendingList][i][0](cache[K.resolvedData])
@@ -400,10 +408,10 @@ const idmp = <T>(
     }
     cache[K.pendingList] = []
 
-    if (!isFiniteParamMaxAge) {
+    if (!isFiniteParamMaxAge && _globalStore[globalKey] === cache) {
       cache[K.timerId] = unrefTimer(
         $timeout(() => {
-          flush(globalKey)
+          if (_globalStore[globalKey] === cache) flush(globalKey)
         }, maxAge),
       ) as unknown as number
     }
@@ -416,13 +424,14 @@ const idmp = <T>(
    * call site, so it is safe to reject every entry here.
    */
   const doRejects = () => {
+    detachSignals()
     const list = cache[K.pendingList]
     cache[K.pendingList] = []
     const len = list.length
     for (let i = 0; i < len; ++i) {
       list[i][1](cache[K.rejectionError])
     }
-    flush(globalKey)
+    if (_globalStore[globalKey] === cache) flush(globalKey)
   }
 
   /**
@@ -542,24 +551,21 @@ const idmp = <T>(
         // dedup, N concurrent callers would attach N listeners that each
         // re-fire doRejects/flush after abort — wasteful and racy.
         if (!cache[K.attachedSignals]) {
-          cache[K.attachedSignals] = new Set()
+          cache[K.attachedSignals] = new Map()
         }
         if (!cache[K.attachedSignals]!.has(signal)) {
-          cache[K.attachedSignals]!.add(signal)
-          signal.addEventListener(
-            'abort',
-            () => {
-              /* istanbul ignore if -- listener uses { once: true }; same-cache re-entry is unreachable */
-              if (cache[K.status] === Status.ABORTED) return
-              cache[K.status] = Status.ABORTED
-              cache[K.rejectionError] = new DOMException(
-                signal.reason,
-                'AbortError',
-              )
-              doRejects()
-            },
-            { once: true },
-          )
+          const onAbort = () => {
+            /* istanbul ignore if -- listener uses { once: true }; same-cache re-entry is unreachable */
+            if (cache[K.status] === Status.ABORTED) return
+            cache[K.status] = Status.ABORTED
+            cache[K.rejectionError] = new DOMException(
+              signal.reason,
+              'AbortError',
+            )
+            doRejects()
+          }
+          cache[K.attachedSignals]!.set(signal, onAbort)
+          signal.addEventListener('abort', onAbort, { once: true })
         }
       }
 
