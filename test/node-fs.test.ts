@@ -10,11 +10,24 @@ afterEach(() => {
 })
 
 describe('node-fs plugin', () => {
+  it('keeps ambiguous namespace/key pairs separate in memory and on disk', async () => {
+    const a = fsWrap(idmp, 'collision')
+    const b = fsWrap(idmp, 'collision_')
+    expect(await a('_key', async () => 'a')).toBe('a')
+    expect(await b('key', async () => 'b')).toBe('b')
+    idmp.flushAll()
+    expect(await a('_key', async () => 'unexpected')).toBe('a')
+    expect(await b('key', async () => 'unexpected')).toBe('b')
+    a.flush('_key')
+    idmp.flushAll()
+    expect(await b('key', async () => 'unexpected')).toBe('b')
+  })
+
   it('restores unsafe types from disk cache', async () => {
     const namespace = 'nodefs-unsafe'
     const fsIdmp = fsWrap(idmp, namespace)
     const key = 'unsafe-key'
-    const cacheKey = `${namespace}_${key}`
+    const cacheKey = `${namespace.length}:${namespace}${key}`
 
     let calls = 0
     const payload = {
@@ -80,7 +93,7 @@ describe('node-fs plugin', () => {
     const namespace = 'nodefs-flush-single'
     const fsIdmp = fsWrap(idmp, namespace)
     const key = 'flush-single-key'
-    const cacheKey = `${namespace}_${key}`
+    const cacheKey = `${namespace.length}:${namespace}${key}`
 
     let calls = 0
     const compute = () =>
@@ -124,7 +137,7 @@ describe('node-fs plugin', () => {
     await fsIdmpA('k1', async () => 'a-value', { maxAge: 60 * 1000 })
     await fsIdmpB('k1', async () => 'b-value', { maxAge: 60 * 1000 })
 
-    const pathB = getCachePath(`${nsB}_k1`)
+    const pathB = getCachePath(`${nsB.length}:${nsB}k1`)
     expect(fs.existsSync(pathB)).toBe(true)
 
     // flushAll 對檔案層為盡力而為（namespaceDir 與真正寫入的
@@ -163,7 +176,7 @@ describe('node-fs plugin', () => {
     const namespace = 'nodefs-undefined-factory'
     const fsIdmp = fsWrap(idmp, namespace)
     const key = 'undef-key'
-    const cacheKey = `${namespace}_${key}`
+    const cacheKey = `${namespace.length}:${namespace}${key}`
 
     await fsIdmp(key, async () => undefined, { maxAge: 1000 })
     expect(fs.existsSync(getCachePath(cacheKey))).toBe(false)
