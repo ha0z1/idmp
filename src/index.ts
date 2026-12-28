@@ -567,7 +567,13 @@ const idmp = <T>(
         cache[K.status] = Status.OPENING
         cache[K.pendingList].push([resolve, reject])
 
-        cache[K.cachedPromiseFunc]()
+        let result: Promise<T>
+        try {
+          result = cache[K.cachedPromiseFunc]()
+        } catch (error) {
+          result = Promise.reject(error)
+        }
+        result
           .then((data: T) => {
             // Bail if the cache was aborted while the promise was in flight —
             // pendingList has already been settled by doRejects.
