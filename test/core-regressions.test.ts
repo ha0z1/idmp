@@ -1,12 +1,33 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it } from 'vitest'
-import idmp from '../src/index'
+import idmp, { getOptions } from '../src/index'
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 afterEach(() => idmp.flushAll())
 
 describe('core regressions', () => {
+  it.each([
+    [undefined, 4],
+    [0, 1],
+    [1, 2],
+    [5, 6],
+  ])('uses retry budget %s for %s total attempts', async (maxRetry, total) => {
+    expect(getOptions().maxRetry).toBe(3)
+    let calls = 0
+    await expect(
+      idmp(
+        'retry-budget',
+        async () => {
+          calls++
+          throw new Error('failed')
+        },
+        { maxRetry, minRetryDelay: 1, maxRetryDelay: 1 },
+      ),
+    ).rejects.toThrow('failed')
+    expect(calls).toBe(total)
+  })
+
   it.each(['resolve', 'reject'] as const)(
     'does not evict a new cache when the old request finishes with %s',
     async (outcome) => {
