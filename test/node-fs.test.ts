@@ -10,6 +10,18 @@ afterEach(() => {
 })
 
 describe('node-fs plugin', () => {
+  it.each([0, 10])(
+    'does not extend a %sms TTL to the default memory window',
+    async (maxAge) => {
+      const cached = fsWrap(idmp, 'short-ttl-' + maxAge)
+      let calls = 0
+      const fetcher = async () => ++calls
+      expect(await cached('key', fetcher, { maxAge })).toBe(1)
+      await sleep(40)
+      expect(await cached('key', fetcher, { maxAge })).toBe(2)
+    },
+  )
+
   it('keeps ambiguous namespace/key pairs separate in memory and on disk', async () => {
     const a = fsWrap(idmp, 'collision')
     const b = fsWrap(idmp, 'collision_')
