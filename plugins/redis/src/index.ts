@@ -9,10 +9,11 @@ import { parse_UNSAFE, stringify_UNSAFE } from 'json-web3'
 import { createClient } from 'redis'
 import { fileURLToPath } from 'url'
 
-const __filename = fileURLToPath(import.meta.url)
+const moduleFilename =
+  typeof __filename === 'string' ? __filename : fileURLToPath(import.meta.url)
 const md5 = (data: string) => createHash('md5').update(data).digest('hex')
 
-const cachePrefix = `/idmp/v4/${md5(__filename)}`
+const cachePrefix = `/idmp/v4/${md5(moduleFilename)}`
 
 const udf = undefined
 const encode = encodeURIComponent
