@@ -140,12 +140,13 @@ describe('node-fs plugin', () => {
     const pathB = getCachePath(`${nsB.length}:${nsB}k1`)
     expect(fs.existsSync(pathB)).toBe(true)
 
-    // flushAll 對檔案層為盡力而為（namespaceDir 與真正寫入的
-    // getCachePath(ns_key) 在 fs 上是兄弟而非父子），這裡只驗證
-    // (a) 不會 throw、(b) 不會誤刪其他 wrapper 的快取檔。
+    const pathA = getCachePath(`${nsA.length}:${nsA}k1`)
+    expect(fs.existsSync(pathA)).toBe(true)
     expect(() => fsIdmpA.flushAll()).not.toThrow()
-
+    expect(fs.existsSync(pathA)).toBe(false)
     expect(fs.existsSync(pathB)).toBe(true)
+    expect(await fsIdmpA('k1', async () => 'fresh-a')).toBe('fresh-a')
+    expect(await fsIdmpB('k1', async () => 'unexpected')).toBe('b-value')
   })
 
   it('flushAll() is safe to call when the namespace dir does not exist', async () => {
