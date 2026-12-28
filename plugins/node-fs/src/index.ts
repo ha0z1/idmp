@@ -93,14 +93,14 @@ const fsIdmpWrap = (
     globalKey: string,
     promiseFunc: IdmpPromise<T>,
     options?: IdmpOptions,
-  ) => {
+  ): Promise<T> => {
     globalKey = `${namespaceKeyPrefix}${globalKey}`
     const finalOptions = getOptions(options)
     const { useMemoryCache } = extraOptions || {}
-    return _idmp(
+    return _idmp<T>(
       globalKey,
       async () => {
-        const localData = getData(globalKey)
+        const localData = getData<T>(globalKey)
         if (localData !== udf) {
           // console.log('from localData')
           return localData
