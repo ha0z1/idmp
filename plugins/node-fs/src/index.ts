@@ -6,7 +6,7 @@ import {
   type IdmpOptions,
   type IdmpPromise,
 } from 'idmp'
-import { parse_UNSAFE, stringify_UNSAFE } from 'json-web3'
+import { createRequire } from 'node:module'
 import os from 'os'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -14,6 +14,10 @@ import { fileURLToPath } from 'url'
 // 当前文件的完整路径（绝对路径）
 const moduleFilename =
   typeof __filename === 'string' ? __filename : fileURLToPath(import.meta.url)
+// json-web3's ESM .js entry relies on syntax detection unavailable in Node 20.0.
+const { parse_UNSAFE, stringify_UNSAFE } = createRequire(moduleFilename)(
+  'json-web3',
+) as typeof import('json-web3')
 const md5 = (data: string) => createHash('md5').update(data).digest('hex')
 
 const deSerialize = <T = any>(data: string) => parse_UNSAFE(data) as T

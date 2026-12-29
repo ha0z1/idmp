@@ -5,12 +5,16 @@ import {
   type IdmpOptions,
   type IdmpPromise,
 } from 'idmp'
-import { parse_UNSAFE, stringify_UNSAFE } from 'json-web3'
+import { createRequire } from 'node:module'
 import { createClient } from 'redis'
 import { fileURLToPath } from 'url'
 
 const moduleFilename =
   typeof __filename === 'string' ? __filename : fileURLToPath(import.meta.url)
+// json-web3's ESM .js entry relies on syntax detection unavailable in Node 20.0.
+const { parse_UNSAFE, stringify_UNSAFE } = createRequire(moduleFilename)(
+  'json-web3',
+) as typeof import('json-web3')
 const md5 = (data: string) => createHash('md5').update(data).digest('hex')
 
 const cachePrefix = `/idmp/v4/${md5(moduleFilename)}`

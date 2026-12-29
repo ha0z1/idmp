@@ -32,3 +32,4 @@ coverage
 .claude/settings.local.json
 
 .intent-engine
+.pi-glla

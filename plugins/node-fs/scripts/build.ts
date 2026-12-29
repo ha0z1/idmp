@@ -55,17 +55,19 @@ const buildFile = async (buildOptions: DeepPartial<InlineConfig>) => {
 }
 ;(async () => {
   await Promise.all([
-    // base
-    buildFile({
-      build: {
-        minify: false,
-        sourcemap: true,
-        lib: {
-          formats: ['es'],
-          fileName: () => 'index.js',
+    // Keep the existing .js asset and an explicit ESM entry for older Node.
+    ...['index.js', 'index.mjs'].map((fileName) =>
+      buildFile({
+        build: {
+          minify: false,
+          sourcemap: true,
+          lib: {
+            formats: ['es'],
+            fileName: () => fileName,
+          },
         },
-      },
-    }),
+      }),
+    ),
 
     // node.cjs
     buildFile({

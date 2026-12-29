@@ -72,7 +72,7 @@ export default defineConfig(({ mode }) => {
       coverage: {
         provider: 'istanbul',
         clean: true,
-        include: ['src/**/*.ts?(x)'],
+        include: ['src/**/*.ts?(x)', 'plugins/*/src/**/*.ts'],
       },
     },
   }

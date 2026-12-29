@@ -43,6 +43,11 @@ jobs:
           pnpm run build
           pnpm run coverage
 
+      - name: Verify published package on Node.js 20
+        run: |
+          NODE20_BIN="$(pnpm --silent dlx node@20.0.0 -p process.execPath)"
+          IDMP_TEST_NODE_BIN="$NODE20_BIN" pnpm exec vitest run test/package-types.test.ts
+
       - name: Upload coverage reports to Codecov
         uses: codecov/codecov-action@v4
         with:
@@ -99,13 +104,18 @@ jobs:
 
       - name: Generate Changelog and Compare Link
         run: |
-          echo "Generating changelog from commits between $PREV_TAG and $TAG_NAME"
-          echo "### Changes Since $PREV_TAG" > CHANGELOG.md
-          git log "$PREV_TAG..HEAD" --pretty=format:"%s" --no-merges | sort | uniq | sed 's/^/- /' >> CHANGELOG.md
+          RELEASE_NOTES=".github/release-notes/$VERSION.md"
+          if [ -f "$RELEASE_NOTES" ]; then
+            cp "$RELEASE_NOTES" CHANGELOG.md
+          else
+            echo "Generating changelog from commits between $PREV_TAG and $TAG_NAME"
+            echo "### Changes Since $PREV_TAG" > CHANGELOG.md
+            git log "$PREV_TAG..HEAD" --pretty=format:"%s" --no-merges | sort | uniq | sed 's/^/- /' >> CHANGELOG.md
 
-          COMPARE_URL="https://github.com/${{ github.repository }}/compare/$PREV_TAG...$TAG_NAME"
-          echo "" >> CHANGELOG.md
-          echo "**Full Changelog**: $COMPARE_URL" >> CHANGELOG.md
+            COMPARE_URL="https://github.com/${{ github.repository }}/compare/$PREV_TAG...$TAG_NAME"
+            echo "" >> CHANGELOG.md
+            echo "**Full Changelog**: $COMPARE_URL" >> CHANGELOG.md
+          fi
 
           echo "CHANGELOG<<EOF" >> $GITHUB_ENV
           cat CHANGELOG.md >> $GITHUB_ENV

@@ -13,6 +13,8 @@ import { join, resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 const root = process.cwd()
+// Keep tooling on the development Node version while checking older consumers.
+const runtimeNode = process.env.IDMP_TEST_NODE_BIN || process.execPath
 const compiler = resolve(root, 'node_modules/typescript/bin/tsc')
 let consumer: string
 
@@ -100,7 +102,7 @@ describe('published package types', () => {
             ? `import wrap from 'idmp/${name}'; console.log(typeof wrap);`
             : `console.log(typeof require('idmp/${name}').default);`
         const result = spawnSync(
-          process.execPath,
+          runtimeNode,
           [`--input-type=${mode}`, '-e', source],
           { cwd: consumer, encoding: 'utf8', timeout: 2000 },
         )
@@ -122,7 +124,7 @@ describe('published package types', () => {
         "const c=new AbortController(); idmp('abort',async()=>{throw Error('retry')},{signal:c.signal,minRetryDelay:10000,maxRetryDelay:10000}).catch(e=>console.log(e.name)); setTimeout(()=>c.abort(),20);",
       ]) {
         const result = spawnSync(
-          process.execPath,
+          runtimeNode,
           [`--input-type=${mode}`, '-e', load + action],
           { cwd: consumer, encoding: 'utf8', timeout: 2000 },
         )
@@ -132,6 +134,36 @@ describe('published package types', () => {
           action.startsWith('let') ? 'ok' : 'AbortError',
         )
       }
+    },
+  )
+
+  it.each(['module', 'commonjs'])(
+    'round-trips persisted BigInt values through the %s package',
+    (mode) => {
+      const load =
+        mode === 'module'
+          ? "import idmp from 'idmp'; import fsWrap from 'idmp/node-fs';"
+          : "const {default:idmp} = require('idmp'); const {default:fsWrap} = require('idmp/node-fs');"
+      const source = `${load}
+const cached = fsWrap(idmp, 'package-runtime-' + process.pid + '-' + Date.now());
+(async () => {
+  try {
+    await cached('key', async () => ({ amount: 42n }), { maxAge: 60000 });
+    idmp.flushAll();
+    const restored = await cached('key', async () => { throw Error('cache miss'); }, { maxRetry: 0 });
+    console.log(String(restored.amount));
+  } finally {
+    cached.flushAll();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });`
+      const result = spawnSync(
+        runtimeNode,
+        [`--input-type=${mode}`, '-e', source],
+        { cwd: consumer, encoding: 'utf8', timeout: 2000 },
+      )
+      expect(result.error).toBeUndefined()
+      expect(result.status, result.stderr).toBe(0)
+      expect(result.stdout.trim()).toBe('42')
     },
   )
 
@@ -172,7 +204,7 @@ idmp('key', async () => ({ ok: 1 })).then(result => {
   idmp.flushAll();
 });`
     expect(
-      execFileSync(process.execPath, [`--input-type=${mode}`, '-e', source], {
+      execFileSync(runtimeNode, [`--input-type=${mode}`, '-e', source], {
         cwd: consumer,
         encoding: 'utf8',
       }).trim(),

@@ -17,6 +17,7 @@ English | [简体中文](README.zh-CN.md)
 
 > The following breaking changes are introduced in recent major versions. Please review if you're upgrading from older versions.
 
+- **v5.x**: the default `maxRetry` changes from `30` to `3` (up to 4 total attempts). Set `{ maxRetry: 30 }` explicitly to retain the previous retry policy.
 - **v4.x**: node-fs/redis persistence uses `json-web3`, cached data from `serialize-javascript` is not compatible
 - **v3.x**: [not export `{ _globalStore as g }`](https://github.com/ha0z1/idmp/commit/78042ebfbfa9473914f7ea261f1d85d7148cd4f0#diff-a2a171449d862fe29692ce031981047d7ab755ae7f84c707aef80701b3ea0c80L455) any more
 - **v2.x**:: remove the ["type": "module"](https://github.com/ha0z1/idmp/pull/58/files#diff-74c8d3852e67511dbbe14b1feb1d05341e0eb9a2eb6d245dfde802817f229782) field in Package.json
@@ -129,7 +130,7 @@ IdmpOptions:
 
 | Property        | Type          | Default    | Description                                                                                                                                                                                                           |
 | --------------- | ------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `maxRetry`      | `number`      | `3`        | Maximum number of retry attempts.                                                                                                                                                                                     |
+| `maxRetry`      | `number`      | `3`        | Retries after the initial attempt. Default: 3 retries, up to 4 total attempts. Set to 0 to disable retries.                                                                                                           |
 | `minRetryDelay` | `number`      | `50`(ms)   | Minimum retry interval in milliseconds. The default value is 50 ms.                                                                                                                                                   |
 | `maxRetryDelay` | `number`      | `5000`(ms) | Maximum retry interval in milliseconds. Combined with `minRetryDelay`, implements exponential backoff.                                                                                                                |
 | `maxAge`        | `number`      | `3000`(ms) | Maximum age in milliseconds. The maximum value is 604800000 ms (7 days).                                                                                                                                              |
@@ -261,7 +262,7 @@ When the page no longer needs to directly consume dataA someday, just delete the
 
 ## Robustness
 
-Assuming an interface has a 10% failure rate, the probability of still failing after 3 retries will drop to 0.1%
+By default, `idmp` retries a failed call up to 3 times after the initial attempt, for at most 4 total attempts. If each attempt fails independently with a probability of 10%, the probability that all 4 attempts fail is 0.01% (`0.1 ** 4`).
 
 Using `idmp` to wrap the interface, it will automatically retry on timeouts or failures, which greatly reduces the occurrence of abnormal situations. Before each retry, you can monitor exceptions through the `onBeforeRetry` hook function (note that it will not capture the last error)
 
@@ -277,7 +278,7 @@ const getUserData = idmp(
     onBeforeRetry: (rejectReason) => {
       log(rejectReason)
     },
-    maxRetry: 3, // default
+    maxRetry: 3, // Default: 3 retries + 1 initial attempt = up to 4 attempts
   },
 )
 ```
