@@ -7,6 +7,19 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 afterEach(() => idmp.flushAll())
 
 describe('core regressions', () => {
+  it('shares numeric and string keys while bypassing numeric zero', async () => {
+    let calls = 0
+    const load = async () => ++calls
+    expect(await idmp(1, load)).toBe(1)
+    expect(await idmp('1', load)).toBe(1)
+    idmp.flush('1')
+    expect(await idmp(1, load)).toBe(2)
+    expect(await idmp('0', load)).toBe(3)
+    expect(await idmp(0, load)).toBe(4)
+    expect(await idmp(0, load)).toBe(5)
+    expect(await idmp('0', load)).toBe(3)
+  })
+
   it('ignores a late rejection after abort without retrying or disturbing new data', async () => {
     const deferred = Promise.withResolvers<string>()
     const controller = new AbortController()

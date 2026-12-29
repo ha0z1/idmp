@@ -12,6 +12,17 @@ An elegant, lightweight (~1KB gzipped) utility to deduplicate concurrent calls t
 English | [简体中文](README.zh-CN.md)
 
 - Demo <https://idmp.js.org>
+- [AI quick reference](llms.txt) · Installed at `node_modules/idmp/llms.txt`.
+
+```js
+import idmp from 'idmp'
+
+const load = () => idmp('catalog:v1', async () => ['book'], { maxAge: 5000 })
+const [a, b] = await Promise.all([load(), load()])
+idmp.flush('catalog:v1')
+```
+
+Core keys `1` and `'1'` share an entry. Numeric `0` bypasses caching and retries. The string `'0'` enables caching.
 
 ## Breaking Changes
 

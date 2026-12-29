@@ -2,7 +2,8 @@ import { persistence, type Persistence } from './persistence'
 
 /**
  * IdmpGlobalKey type - Represents the key used to identify and store promises globally
- * Can be a string, number, symbol, or falsy value (false, null, undefined)
+ * Truthy numbers share entries with their string form (1 and '1').
+ * Falsy keys including 0 bypass idmp. The string '0' is a valid cache key.
  */
 type IdmpGlobalKey = string | number | symbol | false | null | undefined
 
@@ -36,12 +37,13 @@ interface IdmpOptions {
 
   /**
    * Maximum cache age in milliseconds
-   * After this period, the cached promise result will be cleared
+   * Zero schedules eviction on the next timer tick. Infinity disables core eviction.
    * @default 3000
    * @max 604800000 (7 days)
    */
   maxAge?: number
 
+  /** Aborting rejects all pending callers for this key. Pass it to fetch too to stop I/O. */
   signal?: AbortSignal
 
   /**
@@ -302,14 +304,14 @@ const flushAll = () => {
 }
 
 /**
- * Main IDMP function - Intelligent Deduplication of Multiple Promises
+ * Share concurrent work and cache successful results for idempotent reads.
  *
- * Ensures that multiple calls to the same asynchronous operation (identified by globalKey)
- * will reuse the same promise, avoiding duplicate network requests or operations.
- * Includes automatic retry logic, caching, and request deduplication.
+ * The first caller supplies the factory and retry policy. Include every input
+ * that affects the result in the key, including the tenant or user scope.
+ * See llms.txt in the installed idmp package for usage and persistence examples.
  *
- * @param globalKey - Unique identifier for this promise operation
- * @param promiseFunc - Function that returns the promise to execute
+ * @param globalKey - 1 shares with '1'. Falsy keys including 0 bypass caching and retries.
+ * @param promiseFunc - Lazy factory called once per attempt. Return parsed data for fetch requests.
  * @param options - Configuration options
  * @returns Promise resolving to the result of promiseFunc
  *

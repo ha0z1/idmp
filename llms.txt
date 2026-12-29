@@ -1,0 +1,59 @@
+# idmp v5
+
+> Use idmp for concurrent deduplication, short-lived caching and retries of idempotent async reads in browsers and Node.js. Avoid operations such as charging a card or sending a message. Sharing and retrying those calls can skip or duplicate writes.
+
+Install with `npm install idmp`. Use the default export. CommonJS uses `const idmp = require('idmp').default`.
+
+```js
+import idmp from 'idmp'
+
+let calls = 0
+const load = () => idmp('catalog:v1', async () => ++calls, { maxAge: 5000 })
+console.log(await Promise.all([load(), load()])) // [1, 1]
+idmp.flush('catalog:v1')
+console.log(await load()) // 2
+```
+
+## Fetch JSON in a browser
+
+```js
+import idmp from 'idmp'
+
+export function getUser(tenant, userId, signal) {
+  const key = JSON.stringify(['getUser', tenant, userId])
+  return idmp(key, async () => {
+    const url = '/api/' + encodeURIComponent(tenant) + '/users/' + encodeURIComponent(userId)
+    const response = await fetch(url, { signal })
+    if (!response.ok) throw new Error('HTTP ' + response.status)
+    return response.json()
+  }, { maxAge: 30000, maxRetry: 1, signal })
+}
+```
+
+- Pass a lazy `() => Promise<T>`. Starting the request before calling idmp defeats deduplication. Parse the response inside the factory so callers can share the data. Treat shared results as read-only.
+- fetch resolves on HTTP errors. Throw to trigger retries. The example retries even a 404 once. Set `maxRetry: 0` for custom error handling.
+
+## Core API
+
+`idmp<T>(key, factory, options?): Promise<T>` infers T from the factory. TypeScript types include `IdmpOptions`, `IdmpGlobalKey` and `IdmpPromise<T>`.
+
+- Use a stable key per operation and result type. Include all inputs that change the result, including viewer scope, locale and filters. Keep secrets out of keys. Memory is shared across callers of the same module instance, including server requests.
+- Truthy numbers use their string form. `1` and `'1'` share an entry. Symbols use identity. A falsy key (`0`, `''`, `false`, `null`, `undefined` or `NaN`) calls the factory directly without sharing, caching, retries or signal handling. `'0'` enables caching.
+- The first caller supplies the factory, TTL and retry policy. Pending callers share work through retries. Final failures clear the entry.
+- `maxAge` defaults to 3000 ms after success. Finite values clamp to 0–604800000 ms. Zero schedules timer-based eviction, so immediate calls may still share results. Infinity keeps core entries until flushed.
+- `maxRetry` defaults to 3 additional attempts. Delay doubles from `minRetryDelay` (50 ms) up to `maxRetryDelay` (5000 ms). Observe retries with `onBeforeRetry(error, { globalKey, retryCount })`. Counting starts at 1.
+- Aborting any pending caller's `signal` rejects all pending callers for the key. To stop the underlying fetch, abort the signal passed to that fetch. Avoid caller-specific cancellation for shared reads.
+- After a successful write, call `idmp.flush(key)` before reading again. Flushing allows fresh work while existing callers can still settle. `idmp.flushAll()` clears all in-memory keys.
+
+## Optional persistence
+
+Choose one wrapper and create it once. Each module exports a default factory. Use nonempty string keys and call the wrapper's own flush method to remove persisted data. Prefer targeted invalidation because wrapper flushAll also clears shared memory.
+
+- [Browser storage](https://github.com/ha0z1/idmp/tree/main/plugins/browser-storage) — `import wrap from 'idmp/browser-storage'` then `const cached = wrap(idmp, 'localStorage')`. Defaults to sessionStorage. Use JSON-compatible data.
+- [Node filesystem](https://github.com/ha0z1/idmp/tree/main/plugins/node-fs) — `import wrap from 'idmp/node-fs'` then `const cached = wrap(idmp, 'my-app')`. Uses the OS temporary directory.
+- [Redis](https://github.com/ha0z1/idmp/tree/main/plugins/redis) — `import wrap from 'idmp/redis'` then `const cached = wrap(idmp, 'my-app', { url: 'redis://localhost:6379' })`. Use `await cached.flush(key)` and `await cached.quit()` on shutdown. Concurrent deduplication remains local to the module instance.
+
+## Reference
+
+- [README](https://github.com/ha0z1/idmp#readme)
+- [简体中文](https://github.com/ha0z1/idmp/blob/main/README.zh-CN.md)

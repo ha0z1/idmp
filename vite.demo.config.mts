@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react-swc'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
@@ -10,7 +11,24 @@ const rootDir = fileURLToPath(new URL('.', import.meta.url))
 // https://vitejs.dev/config/
 export default defineConfig({
   publicDir: 'demo/public',
-  plugins: [react(), createHtmlPlugin(), tailwindcss()],
+  plugins: [
+    react(),
+    createHtmlPlugin(),
+    tailwindcss(),
+    {
+      name: 'idmp-usage-guide',
+      buildStart() {
+        const guide = path.join(rootDir, 'llms.txt')
+        this.addWatchFile(guide)
+        this.emitFile({
+          type: 'asset',
+          fileName: 'llms.txt',
+          source: readFileSync(guide),
+        })
+      },
+      apply: 'build',
+    },
+  ],
   resolve: {
     alias: [
       {

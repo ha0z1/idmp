@@ -12,6 +12,17 @@
 [English](README.md) | 简体中文
 
 - Demo <https://idmp.js.org/>
+- [AI 使用速查](llms.txt) · 安装后可直接读取 `node_modules/idmp/llms.txt`。
+
+```js
+import idmp from 'idmp'
+
+const load = () => idmp('catalog:v1', async () => ['book'], { maxAge: 5000 })
+const [a, b] = await Promise.all([load(), load()])
+idmp.flush('catalog:v1')
+```
+
+核心库中，`1` 和 `'1'` 共用缓存。数字 `0` 跳过缓存和重试，字符串 `'0'` 正常缓存。
 
 ## Breaking Changes
 
