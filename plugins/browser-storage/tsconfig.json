@@ -1,6 +1,7 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {
+    "rootDir": "../..",
     "ignoreDeprecations": "6.0",
     "paths": {
       "idmp": ["../../dist/index.d.ts"]

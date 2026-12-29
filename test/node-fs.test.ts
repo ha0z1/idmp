@@ -1,3 +1,4 @@
+import { testLateWrites, testRemainingTTL } from './persistence-cases'
 import fs from 'fs-extra'
 import { afterEach, describe, expect, it } from 'vitest'
 import fsWrap, { cacheDir, getCachePath } from '../plugins/node-fs/src/index'
@@ -200,3 +201,6 @@ describe('node-fs plugin', () => {
     expect(() => fsIdmp.flush('')).not.toThrow()
   })
 })
+
+testLateWrites(() => fsWrap(idmp, 'lifecycle'))
+testRemainingTTL(() => fsWrap(idmp, 'lifecycle'))

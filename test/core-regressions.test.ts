@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import idmp, { getOptions } from '../src/index'
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -201,3 +201,61 @@ describe('core regressions', () => {
     1000,
   )
 })
+
+it.each(['throw', 'reject'])(
+  'continues retrying after a hook failure (%s)',
+  async (mode) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const error = new Error('observer')
+      const factory = vi
+        .fn()
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValue('ok')
+      const result = idmp('observer', factory, {
+        minRetryDelay: 1,
+        onBeforeRetry() {
+          if (mode === 'throw') throw error
+          return Promise.reject(error)
+        },
+      })
+      await expect(
+        Promise.all([result, idmp('observer', factory)]),
+      ).resolves.toEqual(['ok', 'ok'])
+      expect(log).toHaveBeenCalledWith('[idmp] onBeforeRetry failed', error)
+      expect(factory).toHaveBeenCalledTimes(2)
+    } finally {
+      log.mockRestore()
+    }
+  },
+  2000,
+)
+
+it('queues reentrant and late callers behind the original retry timer', async () => {
+  const waiting = Promise.withResolvers<void>()
+  const factory = vi
+    .fn()
+    .mockRejectedValueOnce(Error('one'))
+    .mockRejectedValueOnce(Error('two'))
+    .mockResolvedValue('ok')
+  let nested!: Promise<string>
+  const result = idmp('waiting', factory, {
+    minRetryDelay: 30,
+    maxRetry: 2,
+    onBeforeRetry(_, { retryCount }) {
+      if (retryCount === 1) {
+        nested = idmp('waiting', factory)
+        waiting.resolve()
+      }
+    },
+  })
+  await waiting.promise
+  const late = idmp('waiting', factory, { maxRetry: 0 })
+  expect(factory).toHaveBeenCalledTimes(1)
+  await expect(Promise.all([result, nested, late])).resolves.toEqual([
+    'ok',
+    'ok',
+    'ok',
+  ])
+  expect(factory).toHaveBeenCalledTimes(3)
+}, 2000)

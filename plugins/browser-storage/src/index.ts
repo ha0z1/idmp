@@ -1,3 +1,4 @@
+import { persistent } from '../../../src/persistence'
 import { getOptions, type Idmp, type IdmpOptions, type IdmpPromise } from 'idmp'
 
 const UNDEFINED = undefined
@@ -61,13 +62,15 @@ const initStorage = (storageType: StorageType) => {
 
       const { t, a: maxAge, d: data } = localData
 
-      if (Date.now() - t > maxAge) {
+      if (Date.now() - t >= maxAge) {
         // `cacheKey` is already prefixed — go through removeByCacheKey
         // instead of remove() to avoid double-prefixing.
         removeByCacheKey(cacheKey)
         return
       }
-      return data as T
+      return data === undefined
+        ? undefined
+        : { data: data as T, expiresAt: t + maxAge }
     } catch {}
   }
 
@@ -137,7 +140,7 @@ const storageIdmpWrap = (
 
     return _idmp(
       globalKey,
-      async () => {
+      persistent(async (entry) => {
         const localData = storage.get<T>(globalKey)
         if (localData !== UNDEFINED) {
           /* istanbul ignore else -- production build strips debug log */
@@ -146,16 +149,18 @@ const storageIdmpWrap = (
               `[idmp-plugin browser-storage debug] ${globalKey} from ${storageType}["${getCacheKey(globalKey)}"]`,
             )
           }
-          return localData
+          entry.expiresAt = localData.expiresAt
+          return localData.data
         }
 
         const memoryData = await promiseFunc()
-        if (memoryData !== UNDEFINED) {
+        if (memoryData !== UNDEFINED && entry.isCurrent()) {
           // console.log('from memoryData')
+          entry.expiresAt = Date.now() + finalOptions.maxAge
           storage.set(globalKey, memoryData, finalOptions.maxAge) // no need wait
         }
         return memoryData
-      },
+      }),
       options,
     )
   }

@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { testLateWrites } from './persistence-cases'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import redisWrap, { getCachePath } from '../plugins/redis/src/index'
 import { stringify_UNSAFE } from 'json-web3'
@@ -62,7 +63,7 @@ describe('redis cache lifecycle', () => {
     expect(client.set).toHaveBeenCalledWith(
       getCachePath('options', 'a'),
       stringify_UNSAFE({ ok: 1 }),
-      { expiration: { type: 'EX', value: 6 } },
+      { expiration: { type: 'PX', value: 6000 } },
     )
     idmp.flushAll()
     const fetcher = vi.fn().mockResolvedValue('unexpected')
@@ -274,4 +275,20 @@ describe('redis caller options', () => {
     await rejection
     deferred.resolve('late')
   })
+})
+
+testLateWrites(wrap, () => {
+  client.scan.mockResolvedValueOnce({ cursor: '0', keys: [] })
+})
+
+it('preserves subsecond TTLs and skips persistence for zero TTL', async () => {
+  const cached = wrap()
+  await cached('short', async () => 'value', { maxAge: 125 })
+  await cached('zero', async () => 'value', { maxAge: 0 })
+  expect(client.set).toHaveBeenCalledTimes(1)
+  expect(client.set).toHaveBeenCalledWith(
+    getCachePath('options', 'short'),
+    stringify_UNSAFE('value'),
+    { expiration: { type: 'PX', value: 125 } },
+  )
 })

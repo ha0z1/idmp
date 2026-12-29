@@ -1,3 +1,5 @@
+import { persistence, type Persistence } from './persistence'
+
 /**
  * IdmpGlobalKey type - Represents the key used to identify and store promises globally
  * Can be a string, number, symbol, or falsy value (false, null, undefined)
@@ -68,8 +70,8 @@ const enum Status {
   OPENING = 1,
   /** Promise was aborted (reserved for future use) */
   ABORTED = 2,
-  /** Promise was rejected */
-  REJECTED = 3,
+  /** Waiting for the retry timer */
+  RETRY_WAITING = 3,
   /** Promise was resolved successfully */
   RESOLVED = 4,
 }
@@ -94,6 +96,8 @@ const enum K {
 const DEFAULT_MAX_AGE = 3000
 const _7days = 604800000
 const noop = () => {}
+const reportHookError = (error: unknown) =>
+  console.error('[idmp] onBeforeRetry failed', error)
 const UNDEFINED = undefined
 const $timeout = setTimeout
 const $clearTimeout = clearTimeout
@@ -372,17 +376,6 @@ const idmp = <T>(
     }
   }
 
-  /**
-   * Resets the promise state for retrying
-   */
-  const reset = () => {
-    cache[K.status] = Status.UNSENT
-    cache[K.resolvedData] = cache[K.rejectionError] = UNDEFINED
-  }
-
-  /**
-   * Resolves all pending promises with the cached result
-   */
   const detachSignals = () => {
     cache[K.attachedSignals]?.forEach((listener, signal) => {
       signal.removeEventListener('abort', listener)
@@ -412,11 +405,19 @@ const idmp = <T>(
     }
     cache[K.pendingList] = []
 
-    if (!isFiniteParamMaxAge && _globalStore[globalKey] === cache) {
+    const expiresAt = cache[K.cachedPromiseFunc][persistence]?.expiresAt
+    if (
+      (!isFiniteParamMaxAge || expiresAt !== undefined) &&
+      _globalStore[globalKey] === cache
+    ) {
+      const ttl =
+        expiresAt === undefined
+          ? maxAge
+          : Math.max(0, Math.min(maxAge, expiresAt - Date.now()))
       cache[K.timerId] = unrefTimer(
         $timeout(() => {
           if (_globalStore[globalKey] === cache) flush(globalKey)
-        }, maxAge),
+        }, ttl),
       ) as unknown as number
     }
   }
@@ -580,6 +581,12 @@ const idmp = <T>(
 
         let result: Promise<T>
         try {
+          const entry: Persistence | undefined =
+            cache[K.cachedPromiseFunc][persistence]
+          if (entry)
+            entry.isCurrent = () =>
+              _globalStore[globalKey] === cache &&
+              cache[K.status] !== Status.ABORTED
           result = cache[K.cachedPromiseFunc]()
         } catch (error) {
           result = Promise.reject(error)
@@ -600,19 +607,25 @@ const idmp = <T>(
           .catch((err: any) => {
             // Same bail — abort wins over retry.
             if (cache[K.status] === Status.ABORTED) return
-            cache[K.status] = Status.REJECTED
+            cache[K.status] = Status.RETRY_WAITING
             cache[K.rejectionError] = err
             ++cache[K.retryCount]
 
             if (cache[K.retryCount] > maxRetry) {
               doRejects()
             } else {
-              onBeforeRetry(err, {
-                globalKey,
-                retryCount: cache[K.retryCount],
-              })
+              // A failing observer must not strand the shared request.
+              try {
+                const observed = onBeforeRetry(err, {
+                  globalKey,
+                  retryCount: cache[K.retryCount],
+                })
+                if (observed !== undefined)
+                  Promise.resolve(observed).catch(reportHookError)
+              } catch (error) {
+                reportHookError(error)
+              }
               if ((cache[K.status] as Status) === Status.ABORTED) return
-              reset()
               // Exponential Backoff Algorithm
               const delay = getMin(
                 maxRetryDelay,
@@ -627,11 +640,16 @@ const idmp = <T>(
               // Retrying is active work: keep Node alive until it settles.
               cache[K.retryTimer] = $timeout(() => {
                 cache[K.retryTimer] = UNDEFINED
+                cache[K.status] = Status.UNSENT
+                cache[K.rejectionError] = UNDEFINED
                 executePromise().catch(noop)
               }, delay) as unknown as number
             }
           })
-      } else if (cache[K.status] === Status.OPENING) {
+      } else if (
+        cache[K.status] === Status.OPENING ||
+        cache[K.status] === Status.RETRY_WAITING
+      ) {
         cache[K.pendingList].push([resolve, reject])
       }
     })

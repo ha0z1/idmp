@@ -3,6 +3,7 @@ import dts from 'vite-plugin-dts'
 
 export default () =>
   dts({
+    entryRoot: 'src',
     // Keep package references so ESM and CJS consumers resolve the matching
     // root declarations, rather than hard-coding a path to index.d.ts.
     aliasesExclude: ['idmp'],

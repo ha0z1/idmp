@@ -1,3 +1,4 @@
+import { persistent } from '../../../src/persistence'
 import { createHash } from 'crypto'
 import fs from 'fs-extra'
 import {
@@ -62,13 +63,15 @@ const getData = <T = any>(key: string) => {
 
   const { t, a: maxAge, d: data } = localData
 
-  if (Date.now() - t > maxAge) {
+  if (Date.now() - t >= maxAge) {
     try {
       fs.removeSync(cachePath)
     } catch {}
     return udf
   }
-  return data as T
+  return data === undefined
+    ? undefined
+    : { data: data as T, expiresAt: t + maxAge }
 }
 
 // type NonVoid<T> = T extends void ? never : T
@@ -103,18 +106,20 @@ const fsIdmpWrap = (
     const { useMemoryCache } = extraOptions || {}
     return _idmp<T>(
       globalKey,
-      async () => {
+      persistent(async (entry) => {
         const localData = getData<T>(globalKey)
         if (localData !== udf) {
           // console.log('from localData')
-          return localData
+          entry.expiresAt = localData.expiresAt
+          return localData.data
         }
 
         const memoryData = await promiseFunc()
-        if (memoryData !== udf) {
+        if (memoryData !== udf && entry.isCurrent()) {
           // Synchronous setData — wrap to swallow IO failures so callers
           // don't get a derailed result on disk write errors.
           try {
+            entry.expiresAt = Date.now() + finalOptions.maxAge
             setData(globalKey, memoryData, finalOptions.maxAge)
           } catch (err) {
             /* istanbul ignore next */
@@ -122,7 +127,7 @@ const fsIdmpWrap = (
           }
         }
         return memoryData
-      },
+      }),
       {
         ...options,
         // Short-lived deduplication must never exceed the requested TTL.

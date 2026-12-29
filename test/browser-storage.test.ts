@@ -1,3 +1,4 @@
+import { testLateWrites, testRemainingTTL } from './persistence-cases'
 import storageWrap, { getCacheKey } from 'idmp/browser-storage'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import idmp from '../src/index'
@@ -232,3 +233,6 @@ describe('idmp/storage', () => {
     expect(localStorage.getItem(getCacheKey(key))).toBeNull()
   })
 })
+
+testLateWrites(() => lsIdmp)
+testRemainingTTL(() => lsIdmp)

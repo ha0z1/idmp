@@ -1,3 +1,4 @@
+import { persistent } from '../../../src/persistence'
 import { createHash } from 'crypto'
 import {
   getOptions,
@@ -97,14 +98,16 @@ const redisIdmpWrap = (
     key: string,
     data: T,
     maxAge: number,
+    isCurrent: () => boolean,
   ) => {
-    if (!key) return
+    if (!key || !maxAge || !isCurrent()) return
     await ensureConnected()
+    if (!isCurrent()) return
     const cachePath = getCachePath(ns, key)
     await client.set(cachePath, stringify_UNSAFE(data), {
       expiration: {
-        type: 'EX',
-        value: Math.floor(maxAge / 1000), // Redis EX is in seconds
+        type: 'PX',
+        value: Math.ceil(maxAge),
       },
     })
   }
@@ -166,7 +169,7 @@ const redisIdmpWrap = (
     const finalOptions = getOptions(options)
     return _idmp<T>(
       idmpKey,
-      async () => {
+      persistent(async (entry) => {
         const localData = await getData<T>(namespace, globalKey)
 
         if (localData !== udf) {
@@ -177,14 +180,18 @@ const redisIdmpWrap = (
         if (memoryData !== udf) {
           // Don't await — but DO catch so a write failure doesn't surface as
           // an unhandledRejection (and crash Node 22+ by default).
-          setData(namespace, globalKey, memoryData, finalOptions.maxAge).catch(
-            (err) => {
-              console.error('[idmp/redis] setData failed', err)
-            },
-          )
+          setData(
+            namespace,
+            globalKey,
+            memoryData,
+            finalOptions.maxAge,
+            entry.isCurrent,
+          ).catch((err) => {
+            console.error('[idmp/redis] setData failed', err)
+          })
         }
         return memoryData
-      },
+      }),
       {
         ...options,
         maxAge: 0, // 宏任务仍会在内存中优化
