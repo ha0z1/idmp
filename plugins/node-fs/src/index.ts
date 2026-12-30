@@ -10,11 +10,13 @@ import {
 import { createRequire } from 'node:module'
 import os from 'os'
 import path from 'path'
-import { fileURLToPath } from 'url'
+import { moduleFilenameOf } from '../../../src/module-filename'
 
 // 当前文件的完整路径（绝对路径）
-const moduleFilename =
-  typeof __filename === 'string' ? __filename : fileURLToPath(import.meta.url)
+const moduleFilename = moduleFilenameOf(
+  typeof __filename === 'string' && __filename,
+  import.meta.url,
+)
 // json-web3's ESM .js entry relies on syntax detection unavailable in Node 20.0.
 const { parse_UNSAFE, stringify_UNSAFE } = createRequire(moduleFilename)(
   'json-web3',

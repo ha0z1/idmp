@@ -204,3 +204,12 @@ describe('node-fs plugin', () => {
 
 testLateWrites(() => fsWrap(idmp, 'lifecycle'))
 testRemainingTTL(() => fsWrap(idmp, 'lifecycle'))
+
+it('reloads a disk record missing its payload', async () => {
+  const cached = fsWrap(idmp, 'disk')
+  const file = getCachePath('4:diskmissing')
+  fs.outputJsonSync(file, { t: Date.now(), a: 60000 })
+  expect(await cached('missing', async () => 'fresh')).toBe('fresh')
+  idmp.flushAll()
+  expect(await cached('missing', async () => 'unexpected')).toBe('fresh')
+})

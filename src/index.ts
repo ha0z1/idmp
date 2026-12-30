@@ -648,10 +648,8 @@ const idmp = <T>(
               }, delay) as unknown as number
             }
           })
-      } else if (
-        cache[K.status] === Status.OPENING ||
-        cache[K.status] === Status.RETRY_WAITING
-      ) {
+      } else {
+        // Only OPENING and RETRY_WAITING remain after the early returns.
         cache[K.pendingList].push([resolve, reject])
       }
     })

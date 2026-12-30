@@ -292,3 +292,20 @@ it('preserves subsecond TTLs and skips persistence for zero TTL', async () => {
     { expiration: { type: 'PX', value: 125 } },
   )
 })
+
+it('skips a pending SET when memory is flushed during the connection check', async () => {
+  const cached = wrap()
+  const data = Promise.withResolvers<string>()
+  const started = Promise.withResolvers<void>()
+  const result = cached('pending', () => {
+    started.resolve()
+    return data.promise
+  })
+  await started.promise
+  data.resolve('old')
+  // Let the factory resume and enter setData before invalidation.
+  await Promise.resolve()
+  idmp.flushAll()
+  expect(await result).toBe('old')
+  expect(client.set).not.toHaveBeenCalled()
+})

@@ -236,3 +236,14 @@ describe('idmp/storage', () => {
 
 testLateWrites(() => lsIdmp)
 testRemainingTTL(() => lsIdmp)
+
+it('reloads a storage record missing its payload', async () => {
+  const key = 'missing-data'
+  localStorage.setItem(
+    getCacheKey(key),
+    JSON.stringify({ t: Date.now(), a: 60000 }),
+  )
+  expect(await lsIdmp(key, async () => 'fresh')).toBe('fresh')
+  expect(JSON.parse(localStorage.getItem(getCacheKey(key))!).d).toBe('fresh')
+  lsIdmp.flush(key)
+})
