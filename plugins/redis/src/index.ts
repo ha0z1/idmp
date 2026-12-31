@@ -156,12 +156,11 @@ const redisIdmpWrap = (
     } while (cursor !== '0')
   }
 
-  // Build the in-memory dedup key for the underlying idmp instance.
-  // Use \x00 (NUL) as separator — JS strings rarely contain a literal NUL,
-  // and even if they do, the separator never appears in `namespace` because
-  // a NUL there would be equally separator-like in both halves. The point
-  // is to avoid the `_`-collision the public redis path also suffered from.
-  const idmpKeyOf = (globalKey: string) => `${namespace}\x00${globalKey}`
+  // Keep credentials out of debug keys. The encoded namespace prefix ends
+  // in a unique colon separator, so arbitrary raw keys (including NUL) are safe.
+  const connectionId = createHash('sha256').update(options.url).digest('hex')
+  const memoryPrefix = `redis:${connectionId}:${namespacePrefix}`
+  const idmpKeyOf = (globalKey: string) => memoryPrefix + globalKey
 
   const newIdmp = <T>(
     globalKey: string,
