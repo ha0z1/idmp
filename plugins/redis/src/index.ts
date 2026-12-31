@@ -140,7 +140,8 @@ const redisIdmpWrap = (
     await ensureConnected()
 
     let cursor = '0'
-    const pattern = `${prefix}*`
+    // encodeURIComponent leaves '*' literal. Escape it only for SCAN MATCH.
+    const pattern = prefix.replace(/\*/g, '\\*') + '*'
     do {
       const { cursor: nextCursor, keys } = await client.scan(cursor, {
         MATCH: pattern,

@@ -169,6 +169,18 @@ describe('redis cache lifecycle', () => {
     await expect(cached('b', async () => 'unexpected')).resolves.toBe('old-b')
   })
 
+  it('flushAll treats asterisks in the namespace literally', async () => {
+    const cached = redisWrap(idmp, 'team*blue*', { url: 'redis://unused' })
+    client.scan.mockResolvedValueOnce({ cursor: '0', keys: [] })
+    await cached.flushAll()
+    expect(client.scan).toHaveBeenCalledWith('0', {
+      MATCH:
+        getCachePath('team*blue*', '').replace('team*blue*', 'team\\*blue\\*') +
+        '*',
+      COUNT: 100,
+    })
+  })
+
   it('flushAll scans every page and removes only its namespace', async () => {
     const namespace = 'team:blue'
     const cached = redisWrap(idmp, namespace, { url: 'redis://unused' })

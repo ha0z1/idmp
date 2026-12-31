@@ -2,6 +2,27 @@ import { describe, expect, it } from 'vitest'
 import idmp from '../src/index'
 
 describe('idmp abort', async () => {
+  it.each([
+    { timing: 'before', reason: Symbol('stop'), message: 'Symbol(stop)' },
+    { timing: 'after', reason: Object.create(null), message: 'Aborted' },
+  ])(
+    'handles non-string reasons $timing joining a request',
+    async ({ timing, reason, message }) => {
+      const key = Symbol()
+      const controller = new AbortController()
+      const first = idmp(key, async () => 'old')
+      if (timing === 'before') controller.abort(reason)
+      const second = idmp(key, async () => 'unused', {
+        signal: controller.signal,
+      })
+      if (timing === 'after') controller.abort(reason)
+      const error = { name: 'AbortError', message }
+      await expect(second).rejects.toMatchObject(error)
+      await expect(first).rejects.toMatchObject(error)
+      await expect(idmp(key, async () => 'fresh')).resolves.toBe('fresh')
+    },
+  )
+
   it('should reject with AbortError when aborted', async () => {
     const controller = new AbortController()
     const promiseFunc = () => {

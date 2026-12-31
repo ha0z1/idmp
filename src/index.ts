@@ -98,6 +98,14 @@ const enum K {
 const DEFAULT_MAX_AGE = 3000
 const _7days = 604800000
 const noop = () => {}
+const abortError = (reason: unknown) => {
+  let message = 'Aborted'
+  // A reason can be a symbol or an object whose string conversion throws.
+  try {
+    message = String(reason)
+  } catch {}
+  return new DOMException(message, 'AbortError')
+}
 const reportHookError = (error: unknown) =>
   console.error('[idmp] onBeforeRetry failed', error)
 const UNDEFINED = undefined
@@ -545,10 +553,7 @@ const idmp = <T>(
           // Signal already fired — addEventListener('abort') would never run.
           // Drive the abort path manually.
           cache[K.status] = Status.ABORTED
-          cache[K.rejectionError] = new DOMException(
-            signal.reason,
-            'AbortError',
-          )
+          cache[K.rejectionError] = abortError(signal.reason)
           // Push first so this caller is rejected by doRejects.
           cache[K.pendingList].push([resolve, reject])
           doRejects()
@@ -566,10 +571,7 @@ const idmp = <T>(
             /* istanbul ignore if -- listener uses { once: true }; same-cache re-entry is unreachable */
             if (cache[K.status] === Status.ABORTED) return
             cache[K.status] = Status.ABORTED
-            cache[K.rejectionError] = new DOMException(
-              signal.reason,
-              'AbortError',
-            )
+            cache[K.rejectionError] = abortError(signal.reason)
             doRejects()
           }
           cache[K.attachedSignals]!.set(signal, onAbort)
